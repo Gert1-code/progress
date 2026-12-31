@@ -1,1 +1,1 @@
-{"name":"Progress","short_name":"Progress","lang":"nl","start_url":"./","scope":"./","display":"standalone","background_color":"#14201d","theme_color":"#14201d","icons":[{"src":"icon-180.png","sizes":"180x180","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]}
+{"name":"ME","short_name":"ME","lang":"nl","start_url":"./","scope":"./","display":"standalone","background_color":"#e2f5c9","theme_color":"#7fd0ff","icons":[{"src":"icon-180.png","sizes":"180x180","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]}
