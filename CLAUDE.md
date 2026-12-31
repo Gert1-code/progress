@@ -12,7 +12,7 @@ De gebruiker is geen programmeur. Antwoord in eenvoudig Nederlands.
 - GitHub Pages publiceert de branch `main`. Een wijziging staat pas online na het samenvoegen met `main`.
 
 ## Regels
-- Verhoog bij elke wijziging het nummer van `C` in `sw.js` (bijvoorbeeld `octaaf-19` wordt `octaaf-20`). Zet nieuwe bestanden in `FILES`.
+- Verhoog bij elke wijziging het nummer van `C` in `sw.js` (bijvoorbeeld `octaaf-20` wordt `octaaf-21`). Zet nieuwe bestanden in `FILES`.
 - Verander nooit de opslagsleutel `octaaf.v1` of de databasenaam `sterk-fotos`: dan raakt de gebruiker alle gegevens kwijt.
 - Roep `load()` alleen onderaan het script aan. Test na elke wijziging: vul eten in, herlaad en controleer dat alles er nog staat.
 - Een nieuw veld per dag moet ook in `clean()`, anders verdwijnt het bij het laden.

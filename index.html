@@ -77,6 +77,16 @@ label{display:block;margin-top:12px}
 #scan{position:fixed;inset:0;background:#000;z-index:6}#scan video{width:100%;height:100%;object-fit:cover}
 .frame{position:absolute;left:8%;right:8%;top:38%;height:22%;border:3px solid var(--sun);border-radius:14px}
 .scui{position:absolute;left:0;right:0;bottom:0;background:var(--bg);padding:16px 16px calc(env(safe-area-inset-bottom) + 16px)}
+/* grafieken */
+.ch{display:block;width:100%;height:auto;margin-top:8px;touch-action:pan-y;border-radius:8px}
+.ch text{font:14px var(--body);fill:var(--muted);font-variant-numeric:tabular-nums}
+.ch .grid{stroke:var(--line);stroke-width:1}.ch .goal{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:6 4}
+.ch .b{fill:var(--bar)}.ch .l{fill:none;stroke:var(--bar);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.ch .p{fill:var(--bar);stroke:var(--card);stroke-width:2}.ch .hit{fill:transparent;cursor:pointer}.ch .hit.on{fill:#12304a1c}
+.read{font-weight:700;margin-top:10px;min-height:1.45em}
+details{margin-top:8px}summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer;text-decoration:underline}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 0;border-top:1px solid var(--line)}th:last-child,td:last-child{text-align:right}
 /* trainingsscherm */
 #work{position:fixed;inset:0;background:var(--bg);z-index:5;overflow:auto;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px)}
 #work>div{max-width:528px;margin:0 auto}
@@ -228,7 +238,40 @@ function vDag(){
    <label>Wat is het positieve hieraan?<textarea data-f="good" maxlength="500" ${fut?'disabled':''}>${esc(d.good||'')}</textarea></label></section>`;
   return h}
 function meter(t,v,g,s){return`<div style="margin-top:18px"><div class="top"><h3>${t}</h3><span class="num">${v} van ${g}</span></div><div class="bar"><i style="width:${Math.min(100,v/g*100)}%"></i></div>${s?`<small>${s}</small>`:''}</div>`}
-function vWeek(){
+/* Voortgang: grafieken per week. Alles wordt berekend uit de dagen, er wordt niets extra's opgeslagen. */
+let pview='week', pn=12, pex='pull', CH={};
+function pseg(){return`<div class="seg" style="margin-top:14px">${[['week','Deze week'],['gr','Voortgang']].map(([k,l])=>`<button data-a="pview" data-k="${k}" aria-pressed="${pview===k}">${l}</button>`).join('')}</div>`}
+function pweeks(){const cur=monday(today()),a=Object.keys(S.days).filter(k=>k<=today()&&(S.days[k].train||S.days[k].steps||S.days[k].sets)).sort()[0];
+  let s=monday(a&&a<START?a:START);const lim=add(cur,-7*(pn-1));if(lim>s)s=lim;
+  return Array.from({length:pn},(_,i)=>add(s,7*i))}
+/* c: id, titel t, waarden v (null = niets ingevuld), top, ticks, doel, tekst per week say, kolomnaam col, lijn */
+function chart(c){CH[c.id]=c;const n=c.v.length,L=c.L||30,R=316,T=24,B=132,cw=(R-L)/n,y=v=>B-(B-T)*v/c.top,x=i=>L+cw*(i+.5),bw=Math.min(18,cw-2);
+  const have=c.v.map((v,i)=>v===null?-1:i).filter(i=>i>=0),li=have.at(-1);
+  if(li===undefined)return`<p class="muted" style="margin-top:8px">${c.none}</p>`;
+  let g=c.ticks.map(v=>`<line class="grid" x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L-6}" y="${y(v)+5}" text-anchor="end">${nf(v)}</text>`).join('');
+  if(c.line){let p='',o=true;c.v.forEach((v,i)=>{if(v===null){o=true;return}p+=(o?'M':'L')+x(i).toFixed(1)+' '+y(v).toFixed(1);o=false});
+    g+=`<path class="l" d="${p}"/>`+have.map(i=>`<circle class="p" cx="${x(i).toFixed(1)}" cy="${y(c.v[i]).toFixed(1)}" r="${n>20?4:5}"/>`).join('')}
+  else g+=have.filter(i=>c.v[i]>0).map(i=>{const h=B-y(c.v[i]),q=Math.min(4,bw/2,h),a=x(i)-bw/2;return`<path class="b" d="M${a} ${B}v${-(h-q)}q0 ${-q} ${q} ${-q}h${bw-2*q}q${q} 0 ${q} ${q}v${h-q}z"/>`}).join('');
+  if(c.goal)g+=`<line class="goal" x1="${L}" x2="${R}" y1="${y(c.goal)}" y2="${y(c.goal)}"/><text x="${R}" y="14" text-anchor="end">- - doel ${nf(c.goal)}</text>`;
+  const st=Math.ceil(n/4);for(let i=0;i<n;i+=st)g+=`<text x="${x(i)}" y="152" text-anchor="${i?'middle':'start'}" ${i?'':`dx="${-cw/2}"`}>${nice(c.w[i],{day:'numeric',month:'short'})}</text>`;
+  g+=c.v.map((v,i)=>`<rect class="hit${i===li?' on':''}" data-i="${i}" x="${L+cw*i}" y="${T-4}" width="${cw}" height="${B-T+4}"/>`).join('');
+  return`<p class="read" id="rd-${c.id}" aria-live="polite">${ctext(c,li)}</p><svg class="ch" viewBox="0 0 320 158" data-ch="${c.id}" data-i="${li}" tabindex="0" role="group" aria-label="${c.t}. Gebruik de pijltjestoetsen om per week te kijken.">${g}</svg>
+  <details><summary>Bekijk als tabel</summary><table><thead><tr><th scope="col">Week van</th><th scope="col">${c.col}</th></tr></thead><tbody>${have.slice().reverse().map(i=>`<tr><td>${nice(c.w[i],{day:'numeric',month:'long'})}</td><td>${nf(c.v[i])}</td></tr>`).join('')}</tbody></table></details>`}
+function ctext(c,i){const now=c.w[i]===monday(today());return`${now?'Deze week':'Week van '+nice(c.w[i],{day:'numeric',month:'long'})}: ${c.w[i]>today()?'komt nog':c.v[i]===null?'niets ingevuld':c.say(c.v[i])}`}
+function cpick(svg,i){const c=CH[svg.dataset.ch];if(!c||i<0||i>=c.v.length||+svg.dataset.i===i)return;svg.dataset.i=i;svg.querySelectorAll('.hit').forEach((r,j)=>r.classList.toggle('on',j===i));document.getElementById('rd-'+c.id).textContent=ctext(c,i)}
+function vProg(){const w=pweeks(),cur=monday(today()),ws=w.map(k=>k>cur?null:week(k)),any=ws.some(r=>r&&r.train);CH={};
+  const tr=ws.map((r,i)=>!r||!any||w[i]<monday(START)&&!r.train?null:r.train), sv=ws.map(r=>r&&r.stn?Math.round(r.stt/r.stn):null), smax=Math.max(STEPS,...sv.map(v=>v||0)), stop=Math.ceil(smax*1.05/5000)*5000;
+  const tk=stop>25000?10000:5000, E=EX[pex];
+  const rv=w.map(k=>{let b=null;for(let i=0;i<7;i++){const s=(day(add(k,i)).sets?.[pex]||[]).filter(v=>v>0);if(s.length)b=Math.max(b??0,...s)}return b});
+  const rmax=Math.max(E.r[1],...rv.map(v=>v||0)), rs=rmax<=10?2:rmax<=20?5:rmax<=50?10:Math.ceil(rmax/50)*10, rtop=Math.ceil(rmax/rs)*rs, seq=(t,s)=>Array.from({length:Math.floor(t/s)+1},(_,i)=>i*s), f=S.from[pex];
+  const pl=(n,a,b)=>`${nf(n)} ${n===1?a:b}`;
+  return`<h1 style="text-align:center;line-height:44px">Voortgang</h1><div style="height:146px"></div>${pseg()}
+  <div class="seg">${[[12,'12 weken'],[52,'Heel jaar']].map(([k,l])=>`<button data-a="pn" data-k="${k}" aria-pressed="${pn===k}">${l}</button>`).join('')}</div>
+  <p class="panel">Tik op een week in een grafiek om het aantal te zien.</p>
+  <section><h2>Trainingen per week</h2>${chart({id:'tr',t:'Trainingen per week',w,v:tr,top:7,ticks:[0,5],goal:5,L:22,col:'Trainingen',say:n=>pl(n,'training','trainingen'),none:'Na je eerste training zie je hier je weken.'})}</section>
+  <section><h2>Stappen per dag</h2><p class="muted">Gemiddeld per week, over de dagen die je hebt ingevuld.</p>${chart({id:'st',t:'Gemiddelde stappen per dag',w,v:sv,top:stop,ticks:seq(stop,tk),goal:STEPS,L:52,col:'Stappen per dag',say:n=>`${nf(n)} stappen per dag`,none:'Vul je stappen in op Vandaag. Dan zie je hier je weken.'})}</section>
+  <section><h2>Herhalingen</h2><label>Oefening<select class="lv" id="pex">${Object.keys(EX).map(e=>`<option value="${e}" ${e===pex?'selected':''}>${EX[e].n}</option>`).join('')}</select></label><p class="muted" style="margin-top:8px">Je beste ronde van elke week.</p>${chart({id:'re',t:'Herhalingen '+E.n,w,v:rv,top:rtop,ticks:seq(rtop,rs),line:1,L:28,col:'Beste ronde',say:n=>pl(n,'herhaling','herhalingen'),none:'Je hebt deze oefening in deze periode nog niet gedaan.'})}${f&&rv.some(v=>v!==null)?`<small>Op ${nice(f,{day:'numeric',month:'long'})} veranderde je niveau. Daarna kan het aantal lager of hoger zijn.</small>`:''}</section>`}
+function vWeek(){if(pview==='gr')return vProg();
   const m=monday(sel),w=week(sel),pv=week(add(m,-7));
   let msg='Je doel is 5 rondjes. Een mini-rondje telt ook. Ben je stijf of moe, dan is 4 prima.';
   if(m>START&&m<=today()&&pv.train<4&&w.train===0)msg='Vorige week liep anders. Begin klein: een mini-training telt ook.';
@@ -236,7 +279,7 @@ function vWeek(){
   const best=Object.keys(EX).map(e=>{const a=Object.keys(S.days).filter(k=>S.days[k].sets?.[e]?.some(v=>v>0)).sort();if(!a.length)return'';
     const f=Math.max(...S.days[a[0]].sets[e]),l=Math.max(...S.days[a.at(-1)].sets[e]),u='';return`<li><span>${EX[e].n}</span><span class="num">${f}${u} → ${l}${u}</span></li>`}).join('');
   return`<div class="top"><button class="nav" data-a="wk" data-k="-7" aria-label="Vorige week">‹</button><h1>Week</h1><button class="nav" data-a="wk" data-k="7" aria-label="Volgende week">›</button></div>
-  <p class="sub" style="text-align:center">${nice(m,{day:'numeric',month:'long'})} tot ${nice(add(m,6),{day:'numeric',month:'long'})}</p>${keys()}
+  <p class="sub" style="text-align:center">${nice(m,{day:'numeric',month:'long'})} tot ${nice(add(m,6),{day:'numeric',month:'long'})}</p>${keys()}${pseg()}
   <p class="panel">${msg}</p><section>${meter('Training',w.train,5)}${meter('Voetbal',w.foot,2,w.min?`${w.min} minuten gespeeld`:'')}${meter('Stappendoel',w.st,7,w.stn?`Gemiddeld ${nf(w.stt/w.stn)} stappen over ${w.stn} ${w.stn===1?'ingevulde dag':'ingevulde dagen'}`:'Dagen met 10.000 stappen')}${meter('Winning streak',w.win3,7,'Dagen met 3 dingen die meezaten')}<p class="muted" style="margin-top:18px">Wedstrijdminuten in totaal: ${Object.values(S.days).reduce((n,d)=>n+(d.foot==='ja'&&d.min||0),0)}</p>
   ${meter('Groente en fruit',w.food,5)}${amount('Peulvruchten',w.peul,250,'g')}${w.log?`<p class="muted" style="margin-top:18px">Gemiddeld ${nf(w.kcal/w.log)} kcal en ${nf(w.prot/w.log)} gram eiwit, over ${w.log} ${w.log===1?'ingevulde dag':'ingevulde dagen'}.</p>`:''}</section>
   ${vPhotos()}<section><h2>Eerste en laatste keer</h2>${best?`<ul class="ex">${best}</ul><small>Je beste set. Na een zwaarder niveau kan het aantal lager zijn.</small>`:'<p class="muted">Na je eerste training zie je hier je vooruitgang.</p>'}</section>`}
@@ -474,6 +517,7 @@ function tips(){return(W.up.length?`<p class="panel">Volgende keer 1 herhaling e
 
 function ask(t,cb){document.getElementById('dlgtext').textContent=t;dlgCb=cb;document.getElementById('dlg').showModal()}
 const A={...EAT,...PHO,...SCN,
+ pview(k){pview=k;render();scrollTo(0,0)}, pn(k){pn=+k;render()},
  tab(k){tab=k;render();scrollTo(0,0)}, sel(k){sel=k;if(tab!=='eet')tab='dag';render()}, now(){sel=today();render()}, wk(k){sel=add(sel,+k);render()},
  flag(k){const d=edit(sel);d[k]?delete d[k]:d[k]=true;save();render()},
  ex(e){const d=edit(sel),on=done(d,e),t=target(e);
@@ -497,6 +541,9 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(
 document.addEventListener('input',ev=>{if(ev.target.id!=='stin')return;const d=edit(sel),raw=Math.round(+ev.target.value||0),bad=raw<0||raw>100000,n=bad?0:raw;if(n)d.steps=n;else delete d.steps;save();
   document.getElementById('stnum').textContent=`${nf(n)} van ${nf(STEPS)}`;document.getElementById('stbar').style.width=Math.min(100,n/STEPS*100)+'%';document.getElementById('sttxt').textContent=bad?'Vul een aantal tussen 0 en 100.000 in.':stepText(n)});
 document.addEventListener('input',ev=>{const f=ev.target.dataset.f;if(!f)return;const d=edit(sel),v=ev.target.value;v.trim()?d[f]=v:delete d[f];save()});
+for(const t of['click','pointerover'])document.addEventListener(t,ev=>{const r=ev.target.closest?.('.hit');if(r)cpick(r.closest('svg'),+r.dataset.i)});
+document.addEventListener('keydown',ev=>{const s=ev.target.closest?.('.ch'),q={ArrowLeft:-1,ArrowRight:1}[ev.key];if(s&&q){ev.preventDefault();cpick(s,+s.dataset.i+q)}});
+document.addEventListener('change',ev=>{if(ev.target.id==='pex'&&EX[ev.target.value]){pex=ev.target.value;render();document.getElementById('pex').focus({preventScroll:true})}});
 document.addEventListener('change',ev=>{const e=ev.target.dataset.lvl;if(e&&EX[e]){S.lvl[e]=+ev.target.value;S.from[e]=day(today()).sets?.[e]?add(today(),1):today();save();render()}});
 document.getElementById('file').addEventListener('change',async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;let o=null,ps=null;try{const j=JSON.parse(await f.text());o=clean(j);if(Array.isArray(j.photos))ps=cleanPh(j.photos)}catch(e){}
   if(!o)return ask('Dit bestand is geen geldige back-up. Er is niets veranderd.',()=>{});
