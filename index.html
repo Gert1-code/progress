@@ -129,7 +129,7 @@ const EX={
 };
 const RONDE=Object.keys(EX), WORK=40e3, MINUTE=60e3, WARM=120e3;
 const HARD={n:'Je rondje',ex:RONDE}, TRAIN={n:'Voetbaltraining',f:1,q:'Heb je getraind?'}, MATCH={n:'Voetbalwedstrijd',f:1,q:'Heb je gespeeld?',m:1};
-/* 0 = maandag */
+/* 0 = maandag. Op voetbaldagen (f) is het rondje een extra: het kan, het hoeft niet. */
 const PLAN=[HARD,HARD,HARD,TRAIN,HARD,MATCH,HARD];
 const MILES=[
  ['m1','2027-01-04','Start met trainen'],
@@ -195,7 +195,7 @@ function render(){
   document.getElementById('app').innerHTML=(tab==='dag'?vDag():tab==='eet'?vEat():tab==='week'?vWeek():vDoel())+(memOnly?'<p class="panel">Let op: opslaan lukt niet in deze browser. Je vinkjes verdwijnen als je de app sluit.</p>':'');
   document.getElementById('tabs').innerHTML=[['dag','Vandaag'],['eet','Eten'],['week','Week'],['doel','Doelen']].map(([k,t])=>`<button data-a="tab" data-k="${k}" ${tab===k?'aria-current="page"':''}>${t}</button>`).join('')}
 function keys(){const m=monday(sel);
-  return`<div class="keys">${D.map((n,i)=>{const k=add(m,i),d=day(k),st=PLAN[i].f?(d.foot==='ja'?'full':''):(d.train||'');
+  return`<div class="keys">${D.map((n,i)=>{const k=add(m,i),d=day(k),st=PLAN[i].f&&d.foot==='ja'?'full':(d.train||'');
     return`<button class="key ${k===sel?'sel':''}" data-a="sel" data-k="${k}" aria-pressed="${k===sel}" aria-label="${nice(k)}, ${PLAN[i].n}${st?', gedaan':''}">${n}<b>${dt(k).getDate()}</b><span class="dot ${st}"></span></button>`}).join('')}</div>`}
 function chk(f,t,s,on,dis){return`<div class="row"><div class="t"><h3>${t}</h3><small>${s}</small></div><button class="check" data-a="flag" data-k="${f}" aria-pressed="${!!on}" aria-label="${t}" ${dis?'disabled':''}>${on?'✓':''}</button></div>`}
 function foot(k,dis){const p=PLAN[wd(k)],d=day(k);
@@ -213,6 +213,7 @@ function vSteps(d,fut){const n=d.steps||0;return`<section><h2>Stappen</h2><div c
    <label>Aantal stappen van deze dag<input type="number" id="stin" inputmode="numeric" min="0" max="100000" step="1" value="${n||''}" ${fut?'disabled':''}></label><p class="muted" style="font-size:14px;margin-top:8px">Je vindt het aantal in de app Gezondheid op je iPhone, onder Stappen.</p></section>`}
 /* Elke dag de volgende spreuk uit spreuken.js, te beginnen op 1 januari 2027 */
 function spreuk(k){const n=Math.round((dt(k)-dt('2027-01-01'))/864e5);return SPREUK[(n%SPREUK.length+SPREUK.length)%SPREUK.length]}
+let extra=''; // voetbaldag waarop het extra rondje is opengeklapt
 function vDag(){
   const t=today(),d=day(sel),p=PLAN[wd(sel)],fut=sel>t,n=nsets(sel);
   let h=`<div class="top"><button class="nav" data-a="wk" data-k="-7" aria-label="Vorige week">‹</button><h1>${sel===t?'Vandaag':esc(nice(sel,{weekday:'long'}).replace(/^./,c=>c.toUpperCase()))}</h1><button class="nav" data-a="wk" data-k="7" aria-label="Volgende week">›</button></div>
@@ -222,8 +223,9 @@ function vDag(){
   if(sel===t)h+=vAsk();
   if(sel===t)for(let i=1;i<7;i++){const k=add(t,-i);if(k>=START&&PLAN[wd(k)].f&&!day(k).foot)h+=`<div class="panel"><small>Nog open van ${nice(k)}</small>${foot(k)}</div>`}
   if(sel!==t)h+=`<div class="btns"><button class="btn ghost" data-a="now">Terug naar vandaag</button></div>`;
-  if(p.f)h+=`<section><h2>${p.n}</h2><p class="muted">Geen rondje vandaag.</p>${foot(sel,fut)}</section>`;
-  else h+=`<section><h2>${p.n}</h2><p class="muted">${n} rondes, elke minuut een oefening. Zet zelf een vinkje als je alle rondes hebt gedaan, of start de timer. Die vinkt voor je af. Haal je je doel 3 trainingen in elke ronde, dan komt er 1 herhaling bij.</p><p style="margin-top:10px"><b>${p.ex.filter(e=>done(d,e)).length} van ${p.ex.length}</b> oefeningen gedaan</p>${p.ex.map(e=>`<div class="row"><div class="t"><h3>${EX[e].n}</h3><small>${n} × ${target(e)}, ${EX[e].m.toLowerCase()}</small><select class="lv" data-lvl="${e}" aria-label="Niveau ${EX[e].n}">${EX[e].v.map((v,j)=>`<option value="${j}" ${lvl(e)===j?'selected':''}>${v}</option>`).join('')}</select></div><button class="check" data-a="ex" data-k="${e}" aria-pressed="${done(d,e)}" aria-label="${EX[e].n} gedaan" ${fut?'disabled':''}>${done(d,e)?'✓':''}</button></div>`).join('')}
+  if(p.f)h+=`<section><h2>${p.n}</h2>${foot(sel,fut)}</section>`;
+  if(p.f&&extra!==sel&&!d.sets)h+=`<section><h2>Extra rondje</h2><p class="muted">Dit mag, maar hoeft niet. Ben je moe of stijf van het voetbal, sla het dan over.</p><div class="btns"><button class="btn ghost" data-a="extra">Bekijk de oefeningen</button></div></section>`;
+  else h+=`<section><h2>${p.f?'Extra rondje':p.n}</h2><p class="muted">${n} rondes, elke minuut een oefening. Zet zelf een vinkje als je alle rondes hebt gedaan, of start de timer. Die vinkt voor je af. Haal je je doel 3 trainingen in elke ronde, dan komt er 1 herhaling bij.</p><p style="margin-top:10px"><b>${RONDE.filter(e=>done(d,e)).length} van ${RONDE.length}</b> oefeningen gedaan</p>${RONDE.map(e=>`<div class="row"><div class="t"><h3>${EX[e].n}</h3><small>${n} × ${target(e)}, ${EX[e].m.toLowerCase()}</small><select class="lv" data-lvl="${e}" aria-label="Niveau ${EX[e].n}">${EX[e].v.map((v,j)=>`<option value="${j}" ${lvl(e)===j?'selected':''}>${v}</option>`).join('')}</select></div><button class="check" data-a="ex" data-k="${e}" aria-pressed="${done(d,e)}" aria-label="${EX[e].n} gedaan" ${fut?'disabled':''}>${done(d,e)?'✓':''}</button></div>`).join('')}
    ${d.train?`<p class="panel">${d.train==='full'?'Alles afgevinkt. Training gedaan.':'Deze training telt al mee.'}</p>`:''}
    <div class="btns"><button class="btn" data-a="go" data-k="full">${fut?'Proefdraaien':d.sets&&d.train!=='full'?'Verder met timer':'Start timer'}, ${mins(n)} min</button><button class="btn ghost" data-a="go" data-k="mini">Mini, ${mins(1)} min</button></div></section>`;
   h+=vSteps(d,fut);
@@ -275,7 +277,7 @@ function vWeek(){if(pview==='gr')return vProg();
   const m=monday(sel),w=week(sel),pv=week(add(m,-7));
   let msg='Je doel is 5 rondjes. Een mini-rondje telt ook. Ben je stijf of moe, dan is 4 prima.';
   if(m>START&&m<=today()&&pv.train<4&&w.train===0)msg='Vorige week liep anders. Begin klein: een mini-training telt ook.';
-  if(w.train>=5)msg='Vijf trainingen gehaald deze week.';
+  if(w.train>=5)msg=w.train>5?`${w.train} trainingen deze week, meer dan je doel van 5. Neem rust als je moe bent.`:'Vijf trainingen gehaald deze week.';
   const best=Object.keys(EX).map(e=>{const a=Object.keys(S.days).filter(k=>S.days[k].sets?.[e]?.some(v=>v>0)).sort();if(!a.length)return'';
     const f=Math.max(...S.days[a[0]].sets[e]),l=Math.max(...S.days[a.at(-1)].sets[e]),u='';return`<li><span>${EX[e].n}</span><span class="num">${f}${u} → ${l}${u}</span></li>`}).join('');
   return`<div class="top"><button class="nav" data-a="wk" data-k="-7" aria-label="Vorige week">‹</button><h1>Week</h1><button class="nav" data-a="wk" data-k="7" aria-label="Volgende week">›</button></div>
@@ -517,7 +519,7 @@ function tips(){return(W.up.length?`<p class="panel">Volgende keer 1 herhaling e
 
 function ask(t,cb){document.getElementById('dlgtext').textContent=t;dlgCb=cb;document.getElementById('dlg').showModal()}
 const A={...EAT,...PHO,...SCN,
- pview(k){pview=k;render();scrollTo(0,0)}, pn(k){pn=+k;render()},
+ extra(){extra=sel;render()}, pview(k){pview=k;render();scrollTo(0,0)}, pn(k){pn=+k;render()},
  tab(k){tab=k;render();scrollTo(0,0)}, sel(k){sel=k;if(tab!=='eet')tab='dag';render()}, now(){sel=today();render()}, wk(k){sel=add(sel,+k);render()},
  flag(k){const d=edit(sel);d[k]?delete d[k]:d[k]=true;save();render()},
  ex(e){const d=edit(sel),on=done(d,e),t=target(e);
